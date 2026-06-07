@@ -15,24 +15,32 @@ end
 vim.opt.rtp:prepend(lazypath)
 
 require("lazy").setup({
+	-- Sphinx/reStructuredText docs helper. Unrelated to Rust/C++/Go — safe to remove
+	-- if you don't author Sphinx documentation.
 	"stsewd/sphinx.nvim",
 	{ "nvim-tree/nvim-web-devicons", lazy = true },
 	"tpope/vim-fugitive",
 	"tpope/vim-rhubarb",
 	"tpope/vim-sleuth",
 	{
-		"folke/neodev.nvim",
-		name = "neodev",
-		config = function()
-			require("neodev").setup()
-		end,
+		-- Lua language-server enhancements for editing this config (replaces the
+		-- deprecated neodev.nvim). Pure-Lua, loads only in Lua buffers.
+		"folke/lazydev.nvim",
+		ft = "lua",
+		opts = {
+			library = {
+				{ path = "${3rd}/luv/library", words = { "vim%.uv" } },
+			},
+		},
 	},
 	{
 		"preservim/tagbar",
 	},
 	{
+		-- Pinned to the v8 line: that is the last series supporting Neovim 0.11.
+		-- (current/main requires Neovim 0.12+.)
 		"mrcjkb/rustaceanvim",
-		version = "^4",
+		version = "^8",
 		lazy = false,
 	},
 	{
@@ -58,7 +66,9 @@ require("lazy").setup({
 					sh = { "shfmt" },
 					zsh = { "shfmt" },
 					json = { "fixjson" },
+					c = { "clang-format" },
 					cpp = { "clang-format" },
+					go = { "goimports", "gofmt" },
 				},
 			})
 
@@ -93,6 +103,13 @@ require("lazy").setup({
 		dependencies = {
 			"williamboman/mason.nvim",
 		},
+		opts = {
+			-- Auto-install the servers we configure (clangd uses the system binary).
+			ensure_installed = { "bashls", "lua_ls", "pyright", "gopls" },
+			-- On 0.11 mason-lspconfig auto-enables installed servers via vim.lsp.enable.
+			-- Exclude rust_analyzer so it never double-starts alongside rustaceanvim.
+			automatic_enable = { exclude = { "rust_analyzer" } },
+		},
 	},
 	-- Please make sure mason-conform is loaded AFTER mason and conform
 	{
@@ -120,7 +137,7 @@ require("lazy").setup({
 			"williamboman/mason.nvim",
 			"williamboman/mason-lspconfig.nvim",
 			{ "j-hui/fidget.nvim", tag = "legacy", opts = {} },
-			"folke/neodev.nvim",
+			"folke/lazydev.nvim",
 		},
 		config = function()
 			require("mason-nvim-lint").setup({
@@ -156,6 +173,9 @@ require("lazy").setup({
 				{ "<leader>w", group = "[W]orkspace" },
 				{ "<leader>k", group = "[K]ill" },
 				{ "<leader>f", group = "[f]iddle" },
+				-- Comma is the secondary "navigation" leader (Space is the primary leader)
+				{ ",", group = "navigation" },
+				{ ",c", group = "[c]ode" },
 			})
 		end,
 	},
@@ -200,100 +220,6 @@ require("lazy").setup({
 	},
 	{
 		"chrismccord/bclose.vim",
-	},
-	{
-		"folke/tokyonight.nvim",
-		priority = 1000,
-		config = function()
-			require("tokyonight").setup({
-				-- your configuration comes here
-				-- or leave it empty to use the default settings
-				style = "moon", -- The theme comes in three styles, `storm`, `moon`, a darker variant `night` and `day`
-				light_style = "day", -- The theme is used when the background is set to light
-				transparent = false, -- Enable this to disable setting the background color
-				terminal_colors = true, -- Configure the colors used when opening a `:terminal` in [Neovim](https://github.com/neovim/neovim)
-				styles = {
-					-- Style to be applied to different syntax groups
-					-- Value is any valid attr-list value for `:help nvim_set_hl`
-					comments = { italic = true },
-					keywords = { italic = true },
-					functions = {},
-					variables = {},
-					-- Background styles. Can be "dark", "transparent" or "normal"
-					sidebars = "dark", -- style for sidebars, see below
-					floats = "dark", -- style for floating windows
-				},
-				sidebars = { "qf", "help" }, -- Set a darker background on sidebar-like windows. For example: `["qf", "vista_kind", "terminal", "packer"]`
-				day_brightness = 0.3, -- Adjusts the brightness of the colors of the **Day** style. Number between 0 and 1, from dull to vibrant colors
-				hide_inactive_statusline = false, -- Enabling this option, will hide inactive statuslines and replace them with a thin border instead. Should work with the standard **StatusLine** and **LuaLine**.
-				dim_inactive = false, -- dims inactive windows
-				lualine_bold = false, -- When `true`, section headers in the lualine theme will be bold
-
-				--  You can override specific color groups to use other groups or a hex color
-				--  function will be called with a ColorScheme table
-				-- @param colors ColorScheme
-				on_colors = function() end,
-
-				--  You can override specific highlights to use other groups or a hex color
-				--  function will be called with a Highlights and ColorScheme table
-				-- @param highlights Highlights
-				-- @param colors ColorScheme
-				on_highlights = function(highlights, _)
-					highlights.debugPC = { bg = "#103545" }
-				end,
-			})
-		end,
-	},
-	{
-		"olimorris/onedarkpro.nvim",
-	},
-	-- {
-	-- 	'navarasu/onedark.nvim',
-	-- 	priority = 1000,
-	-- 	config = function()
-	-- 		require('onedark').setup {
-	-- 			-- Main options --
-	-- 			-- style = 'deep',      -- Default theme style. Choose between 'dark', 'darker', 'cool', 'deep', 'warm', 'warmer' and 'light'
-	-- 			transparent = false, -- Show/hide background
-	-- 			-- term_colors = true,   -- Change terminal color as per the selected theme style
-	-- 			ending_tildes = false, -- Show the end-of-buffer tildes. By default they are hidden
-	-- 			-- cmp_itemkind_reverse = false, -- reverse item kind highlights in cmp menu
-	-- 		}
-	-- 		-- vim.cmd("colorscheme onedark");
-	-- 	end,
-	-- },
-	{
-		"catppuccin/nvim",
-		name = "catppuccin",
-		priority = 1000,
-		config = function()
-			require("catppuccin").setup({
-				background = {
-					dark = "macchiato",
-					light = "latte",
-				},
-				transparent_background = false,
-
-				custom_highlights = function(colors)
-					local u = require("catppuccin.utils.colors")
-					return {
-						-- Cursor = { bg = colors.mantle },
-						debugPC = {
-							bg = u.vary_color({
-								mocha = "#103545",
-								macchiato = "#103545",
-							}, u.darken(colors.surface0, 0.44)),
-						},
-					}
-				end,
-				-- custom_highlights = function(C)
-				-- 	return {
-				-- 		MsgSeparator = { bg = C.mantle },
-				-- }
-				-- end
-			})
-			-- vim.cmd("colorscheme catppuccin-latte")
-		end,
 	},
 	{
 		"rebelot/kanagawa.nvim",
@@ -380,15 +306,8 @@ require("lazy").setup({
 		"nvim-treesitter/nvim-treesitter",
 		dependencies = {
 			"nvim-treesitter/nvim-treesitter-textobjects",
-			"tree-sitter/tree-sitter-rust",
 		},
 		build = ":TSUpdate",
-	},
-	{
-		"tree-sitter/tree-sitter-cpp",
-		dependencies = {
-			"nvim-treesitter/nvim-treesitter",
-		},
 	},
 	{
 		"theHamsta/nvim-dap-virtual-text",
@@ -427,11 +346,12 @@ require("lazy").setup({
 			"mfussenegger/nvim-dap",
 		},
 		opts = {
+			-- Install the codelldb adapter (best-in-class for Rust/C/C++ on Linux/WSL2).
+			ensure_installed = { "codelldb" },
 			handlers = {},
 		},
 	},
 	{ "mfussenegger/nvim-dap" },
-	{ "liuchengxu/vista.vim" },
 	{
 		"fei6409/log-highlight.nvim",
 		config = function()
@@ -565,6 +485,9 @@ end, { desc = "[K]ill diagnostics forever" })
 vim.keymap.set("n", ",q", ":Bclose <CR>", { desc = "[B]uffer del" })
 vim.keymap.set("n", ",l", ":bnext <CR>", { desc = "[B]uffer next" })
 vim.keymap.set("n", ",h", ":bprev<CR>", { desc = "[B]uffer previous" })
+-- Comma is repurposed as the navigation leader, which shadows its native
+-- "repeat last f/t/F/T backwards" motion. Restore it on backslash.
+vim.keymap.set({ "n", "x", "o" }, "\\", ",", { desc = "Repeat f/t/F/T backwards" })
 -- [[ Configure Treesitter ]]
 -- See `:help nvim-treesitter`
 -- Defer Treesitter setup after first render to improve startup time of 'nvim {filename}'
@@ -658,67 +581,8 @@ vim.keymap.set("n", "<leader>e", vim.diagnostic.open_float, { desc = "Open float
 vim.keymap.set("n", "<leader>q", vim.diagnostic.setloclist, { desc = "Open diagnostics list" })
 
 -- [[ Configure LSP ]]
---  This function gets run when an LSP connects to a particular buffer.
-local telescope_on_attach = function(client, bufnr)
-	-- vim.print("LSP attached! Client:", client.name, "Buffer:", bufnr)
-	local nmap = function(keys, func, desc)
-		if desc then
-			desc = "LSP: " .. desc
-		end
-
-		vim.keymap.set("n", keys, func, { buffer = bufnr, desc = desc })
-	end
-
-	nmap("<leader>rn", vim.lsp.buf.rename, "[R]e[n]ame")
-	nmap("<leader>ca", vim.lsp.buf.code_action, "[C]ode [A]ction")
-
-	-- function LSPBIWrap(tsbuiltin)
-	-- 	local opts = {
-	-- 		-- -- Defaults are commented
-	-- 		-- include_declaration = true,
-	-- 		-- include_current_file = true,
-	-- 		-- fname_width = 30,
-	-- 		-- show_line = true,
-	-- 		-- trim_text = false,
-	-- 		-- file_encoding = ?
-	-- 		fname_width = 40,
-	-- 	}
-	-- 	return function()
-	-- 		tsbuiltin(opts)
-	-- 	end
-	-- end
-
-	-- Wrap these functions so that they get the fname_width and trim_text params set
-	nmap("gd", require("telescope.builtin").lsp_definitions, "[G]oto [D]efinition")
-	nmap("gr", require("telescope.builtin").lsp_references, "[G]oto [R]eferences")
-	nmap("gI", require("telescope.builtin").lsp_implementations, "[G]oto [I]mplementation")
-	nmap("<leader>D", require("telescope.builtin").lsp_type_definitions, "Type [D]efinition")
-	nmap("<leader>ds", require("telescope.builtin").lsp_document_symbols, "[D]ocument [S]ymbols")
-	nmap("<leader>ws", require("telescope.builtin").lsp_dynamic_workspace_symbols, "[W]orkspace [S]ymbols")
-
-	-- See `:help K` for why this keymap
-	nmap("K", vim.lsp.buf.hover, "Hover Documentation")
-	nmap("<C-k>", vim.lsp.buf.signature_help, "Signature Documentation")
-
-	-- Lesser used LSP functionality
-	nmap("gD", vim.lsp.buf.declaration, "[G]oto [D]eclaration")
-	nmap("<leader>wa", vim.lsp.buf.add_workspace_folder, "[W]orkspace [A]dd Folder")
-	nmap("<leader>wr", vim.lsp.buf.remove_workspace_folder, "[W]orkspace [R]emove Folder")
-	nmap("<leader>wl", function()
-		vim.print(vim.inspect(vim.lsp.buf.list_workspace_folders()))
-	end, "[W]orkspace [L]ist Folders")
-	vim.keymap.set("v", ",cf", vim.lsp.buf.format, { desc = "Format with LSP" })
-
-	-- vim.api.nvim_buf_create_user_command(bufnr, "LspFormat", function(_)
-	-- 	vim.lsp.buf.format()
-	-- end, { desc = "Format current buffer with LSP" })
-	-- vim.print("LSP keymaps setup complete for buffer", bufnr)
-end
-
--- Setup neovim lua configuration
--- require('neodev').setup()
-
--- Ensure the servers above are installed
+-- LSP keymaps are set by the `LspAttach` autocommand further below, which fires
+-- for every client (including rustaceanvim). See `:help LspAttach`.
 
 -- [[ Configure nvim-cmp ]]
 -- See `:help cmp`
@@ -767,71 +631,57 @@ cmp.setup({
 		{ name = "luasnip" },
 	},
 })
--- vim.diagnostic.disable()
---
--- local dap = require('dap')
---
--- dap.adapters.gdb = {
---   type = "executable",
---   command = "gdb",
---   args = { "-i", "dap" }
--- }
---
--- dap.adapters.lldb = {
---   type = 'executable',
---   command = '/usr/bin/lldb-vscode', -- adjust as needed, must be absolute path
---   name = 'lldb'
--- }
---
--- dap.configurations.cpp = {
---   {
---   name = 'Launch',
---   type = 'lldb',
---   request = 'launch',
---   program = function()
---     return vim.fn.input('Path to executable: ', vim.fn.getcwd() .. '/', 'file')
---   end,
---   cwd = '${workspaceFolder}',
---   stopOnEntry = false,
---   args = {}
---   },
---   {
---     -- If you get an "Operation not permitted" error using this, try disabling YAMA:
---     --  echo 0 | sudo tee /proc/sys/kernel/yama/ptrace_scope
---     name = "Attach to process",
---     type = 'cpp',  -- Adjust this to match your adapter name (`dap.adapters.<name>`)
---     request = 'attach',
---     pid = require('dap.utils').pick_process,
---     args = {},
---   },
--- }
--- dap.configurations.c = dap.configurations.cpp
--- dap.configurations.rust = dap.configurations.cpp
--- dap.configurations.rust = {
---   {
---     -- ... the previous config goes here ...,
---     initCommands = function()
---       -- Find out where to look for the pretty printer Python module
---       local rustc_sysroot = vim.fn.trim(vim.fn.system('rustc --print sysroot'))
---
---       local script_import = 'command script import "' .. rustc_sysroot .. '/lib/rustlib/etc/lldb_lookup.py"'
---       local commands_file = rustc_sysroot .. '/lib/rustlib/etc/lldb_commands'
---
---       local commands = {}
---       local file = io.open(commands_file, 'r')
---       if file then
---         for line in file:lines() do
---           table.insert(commands, line)
---         end
---         file:close()
---       end
---       table.insert(commands, 1, script_import)
---
---       return commands
---     end,
---     -- ...,
---   }
--- }
+-- [[ Configure DAP (debugging) for C/C++ via codelldb ]]
+-- codelldb is installed by mason-nvim-dap (ensure_installed above). rustaceanvim
+-- discovers codelldb automatically, so Rust uses `:RustLsp debuggables` instead of
+-- the configurations defined here.
+do
+	local dap = require("dap")
+	local mason_registry = require("mason-registry")
+
+	-- Resolve the codelldb binary that Mason installed.
+	local function codelldb_path()
+		local ok, pkg = pcall(mason_registry.get_package, "codelldb")
+		if not ok then
+			return "codelldb"
+		end
+		return pkg:get_install_path() .. "/extension/adapter/codelldb"
+	end
+
+	dap.adapters.codelldb = {
+		type = "server",
+		port = "${port}",
+		executable = {
+			command = codelldb_path(),
+			args = { "--port", "${port}" },
+		},
+	}
+
+	dap.configurations.cpp = {
+		{
+			name = "Launch (codelldb)",
+			type = "codelldb",
+			request = "launch",
+			program = function()
+				return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/", "file")
+			end,
+			cwd = "${workspaceFolder}",
+			stopOnEntry = false,
+			args = {},
+		},
+		{
+			-- If you get "Operation not permitted", relax ptrace_scope:
+			--   echo 0 | sudo tee /proc/sys/kernel/yama/ptrace_scope
+			name = "Attach to process (codelldb)",
+			type = "codelldb",
+			request = "attach",
+			pid = require("dap.utils").pick_process,
+			args = {},
+		},
+	}
+	dap.configurations.c = dap.configurations.cpp
+end
+
 -- ---------------------Mason-lspconfig--------------------------------------------------
 -- This needs to be executed AFTER nvim-cmp setup
 -- Enable the following language servers
@@ -883,18 +733,16 @@ vim.api.nvim_create_autocmd('LspAttach', {
   end,
 })
 
--- Your server configuration (keep this part)
+-- nvim-cmp advertises extra completion capabilities; broadcast them to every server.
 local capabilities = vim.lsp.protocol.make_client_capabilities()
 capabilities = require("cmp_nvim_lsp").default_capabilities(capabilities)
 
-local servers = {
-  "bashls",
-  "lua_ls",
-  "pyright",
-  "clangd",
-}
-
+-- Per-server overrides. The key is the server name used by `vim.lsp.config`/`vim.lsp.enable`.
+-- NOTE: Rust is intentionally absent here — rustaceanvim owns rust-analyzer and starts
+-- it itself; adding rust_analyzer here would create a duplicate LSP client.
 local server_configs = {
+  bashls = {},
+
   lua_ls = {
     settings = {
       Lua = {
@@ -906,7 +754,7 @@ local server_configs = {
       },
     },
   },
-  
+
   pyright = {
     settings = {
       python = {
@@ -918,49 +766,49 @@ local server_configs = {
       },
     },
   },
-  
-  clangd = {
-    filetypes = {
-      "h", "hxx", "hh", "c", "cpp", "objc", "objcpp", "cuda", "proto",
+
+  -- Go (gopls). Requires the Go toolchain + gopls binary installed (see README/notes).
+  gopls = {
+    settings = {
+      gopls = {
+        analyses = { unusedparams = true },
+        staticcheck = true,
+        gofumpt = true,
+      },
     },
+  },
+
+  clangd = {
+    -- clangd's default filetypes (c, cpp, objc, objcpp, cuda, proto) are correct;
+    -- header files inherit the c/cpp filetype, so no override is needed.
+    -- utf-16 offset encoding avoids the "multiple offset encodings" warning when
+    -- clangd shares a buffer with another client.
+    capabilities = vim.tbl_deep_extend("force", {}, capabilities, { offsetEncoding = { "utf-16" } }),
     cmd = {
       "clangd",
       "--background-index",
+      "--clang-tidy",
       "--completion-style=detailed",
       "--header-insertion=iwyu",
+      "--function-arg-placeholders",
+      "--fallback-style=llvm",
       "--all-scopes-completion",
       "--header-insertion-decorators",
       "--limit-references=0",
-      "--clang-tidy",
-      "--query-driver=/usr/bin/gcc",
+      -- Trust the GCC / ccache drivers used in compile_commands.json so clangd
+      -- picks up the right system include paths for C++20.
+      "--query-driver=/usr/bin/g++,/usr/bin/gcc,/usr/lib64/ccache/*",
     },
   },
 }
 
--- Setup Mason
-require("mason").setup({})
-
--- Configure individual servers
+-- Configure and enable each server once (mason.setup already ran in the plugin spec).
 for server_name, config in pairs(server_configs) do
-  config.capabilities = capabilities
+  if config.capabilities == nil then
+    config.capabilities = capabilities
+  end
   vim.lsp.config(server_name, config)
-end
-
--- Enable all servers (remove the on_attach from global config)
-for server_name, _ in pairs(server_configs) do
   vim.lsp.enable(server_name)
-end
-
--------------------------------------
--------------------------------------
-
--- Enable the following language servers
--------------------------------------
-------------------------------------
---------------------------------------
-
-for server_name, _ in pairs(server_configs) do
-	vim.lsp.enable(server_name)
 end
 
 vim.keymap.set("n", "<F5>", function()
@@ -1007,25 +855,13 @@ end
 vim.cmd("colorscheme kanagawa")
 
 vim.g.rustaceanvim = {
-	-- tools = {},
+	-- LSP keymaps are applied by the shared `LspAttach` autocommand above (no
+	-- per-server on_attach needed). rust-analyzer is started by rustaceanvim itself.
 	server = {
-		on_attach = telescope_on_attach,
-		-- cmd = function()
-		-- 	local mason_registry = require("mason-registry")
-		-- 	local ra_binary = mason_registry.is_installed("rust-analyzer")
-		-- 		-- This may need to be tweaked, depending on the operating system.
-		-- 		and mason_registry.get_package("rust-analyzer"):get_install_path() .. "/rust-analyzer"
-		-- 		or "rust-analyzer"
-		-- 	return { ra_binary } -- You can add args to the list, such as '--log-file'
-		-- end,
-		-- default_settings = {
-		-- 	-- LSP config
-		-- 	["rust-analyzer"] = {},
-		-- },
 		default_settings = {
 			["rust-analyzer"] = {},
 		},
 	},
-	-- DAP configuration
+	-- DAP integration uses the codelldb adapter configured above.
 	dap = {},
 }

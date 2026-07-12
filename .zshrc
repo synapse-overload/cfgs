@@ -78,7 +78,7 @@ bindkey '^[[B'    down-line-or-beginning-search # down       next command in his
 
 # exports so that man works fine, personal scripts are included and default editor is VIM
 export PATH=~/Scripts:${PATH}
-export EDITOR=vim
+export EDITOR=nvim
 export PAGER='less -R'
 export CALIBRE_USE_DARK_PALETTE=1
 alias ll='ls -lart --color'
@@ -103,7 +103,7 @@ setopt RM_STAR_SILENT
 [ -f /usr/share/fzf/shell/key-bindings.zsh ] && source /usr/share/fzf/shell/key-bindings.zsh
 [ -f /usr/share/fzf/shell/completion.zsh ] && source /usr/share/fzf/shell/completion.zsh
 
-export PATH=/usr/lib64/ccache:$HOME/.cargo/bin:$HOME/go/bin:${PATH}
+export PATH=$HOME/.cargo/bin:$HOME/go/bin:${PATH}
 setopt interactivecomments
 source ~/.zshrc-keyboard
 source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
@@ -160,3 +160,17 @@ if [[ -n "${WSL_DISTRO_NAME}" ]]; then
 fi
 
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+. "$HOME/.cargo/env"
+
+kdoc() {
+    local root=~/Workspace/linux/Documentation   # adjust
+    rg -il "$*" "$root" --glob '*.rst' --glob '*.txt' \
+      | fzf --preview "bat --color=always --style=plain {}" \
+            --preview-window=right:70%:wrap \
+      | xargs -r bat --style=plain --paging=always
+}
+export PATH="$HOME/.local/bin:$PATH"
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/synapse/.local/bin:$PATH"

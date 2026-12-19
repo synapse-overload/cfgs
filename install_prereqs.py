@@ -539,7 +539,7 @@ def sync_neovim():
     install_parsers = "lua require('nvim-treesitter').install(require('core.parsers')):wait(900000)"
     run(["nvim", "--headless", "+Lazy! restore", "+qa"])
     run(["nvim", "--headless", "+MasonToolsInstallSync", "+" + install_parsers, "+qa"])
-    check = "lua io.stdout:write('\\nMISSING:' .. table.concat(require('core.tools').missing(), ' '))"
+    check = "lua io.stdout:write('\\nMISSING:' .. table.concat(require('core.tools').missing(), ' ') .. '\\n')"
     program = shutil.which("nvim")
     if not program:
         return ["nvim"]
@@ -550,7 +550,8 @@ def sync_neovim():
         universal_newlines=True,
         timeout=600,
     )
-    found = re.search(r"MISSING:(.*)", done.stdout + done.stderr)
+    # the list ends its own line: plugins print messages of their own at exit
+    found = re.search(r"MISSING:([^\r\n]*)", done.stdout + done.stderr)
     return found.group(1).split() if found else ["(could not check: start nvim and run :checkhealth)"]
 
 

@@ -21,6 +21,7 @@ function M.setup()
 	require("dbg.csharp").setup()
 	require("dbg.javascript").setup() -- also TypeScript
 	require("dbg.lua").setup()
+	require("dbg.go").setup()
 end
 
 --- Run the first "attach" configuration of the current filetype.
@@ -44,6 +45,9 @@ function M.debug_test()
 		end,
 		cs = function()
 			require("dbg.csharp").debug_test()
+		end,
+		go = function()
+			require("dap-go").debug_test() -- the test under the cursor
 		end,
 		lua = function()
 			require("dbg.lua").debug_file() -- current file, in a headless Neovim

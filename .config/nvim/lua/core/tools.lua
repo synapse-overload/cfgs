@@ -73,8 +73,17 @@ when(M.has("npm"), {
 	"yaml-language-server",
 })
 when(M.has("python3", "python", "py"), { "basedpyright", "clang-format", "debugpy" })
-when(M.has("go"), { go_tool("goimports"), go_tool("gopls") })
-when(M.has("cargo"), { "asm-lsp" })
+when(M.has("go"), { go_tool("delve"), go_tool("goimports"), go_tool("gopls") })
+--- asm-lsp is compiled by cargo, which on Linux needs the OpenSSL headers.
+local asm_lsp = {
+	"asm-lsp",
+	condition = function()
+		return M.is_win
+			or require("mason-registry").is_installed("asm-lsp")
+			or (M.has("pkg-config") and vim.system({ "pkg-config", "--exists", "openssl" }):wait(5000).code == 0)
+	end,
+}
+when(M.has("cargo"), { asm_lsp })
 when(M.has("dotnet"), { "netcoredbg", "roslyn-language-server" })
 when(M.has("pwsh", "powershell"), { "powershell-editor-services" })
 

@@ -23,6 +23,7 @@
   "mini.bufremove": { "branch": "main", "commit": "8e9a7b793646c3a4dd7a9b6f70d5195a98d6e8ef" },
   "neogit": { "branch": "master", "commit": "d2e984a303db33cf8575201b6a96e29bf757bbcf" },
   "nvim-dap": { "branch": "master", "commit": "844fb68fb8716fb85e68e133668f4f195ac7aa5f" },
+  "nvim-dap-go": { "branch": "main", "commit": "b4421153ead5d726603b02743ea40cf26a51ed5f" },
   "nvim-dap-python": { "branch": "master", "commit": "1808458eba2b18f178f990e01376941a42c7f93b" },
   "nvim-dap-ui": { "branch": "master", "commit": "cc9dd33aade7f20bae414d0cba163bc60d4d4b43" },
   "nvim-dap-virtual-text": { "branch": "master", "commit": "fbdb48c2ed45f4a8293d0d483f7730d24467ccb6" },

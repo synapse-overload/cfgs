@@ -15,6 +15,7 @@ return {
 			"theHamsta/nvim-dap-virtual-text",
 			"mfussenegger/nvim-dap-python",
 			"jbyuki/one-small-step-for-vimkind",
+			"leoluz/nvim-dap-go",
 		},
 		keys = {
 			{ "<F5>", dap("continue"), desc = "DAP: Start / continue" },

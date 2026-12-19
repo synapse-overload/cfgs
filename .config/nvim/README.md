@@ -22,8 +22,18 @@ lua/dbg/      debugger setup per language
 | PowerShell | PowerShell Editor Services | PSScriptAnalyzer | server | server |
 | C# | roslyn | Roslyn analyzers | server | netcoredbg |
 | TypeScript / JavaScript | vtsls, or `tsc` for TypeScript 7 projects; eslint | eslint (needs a project config) | prettier | js-debug |
+| Go | gopls | gopls + staticcheck | goimports, gofmt | delve |
 
-Also: Go, Bash, JSON, YAML, XML, assembly, Markdown.
+Also: Bash, JSON, YAML, XML, assembly, Markdown.
+
+## Go in five lines
+
+A Go project is a folder with a `go.mod`; without one the language server can
+only guess. In a new folder: `go mod init example.com/myapp`, then write
+`main.go` starting with `package main` and `func main()`. Run it with
+`go run .`; debug it with `F5` ("Debug Package"). Tests live in `*_test.go`
+files as `func TestSomething(t *testing.T)`; `Space dt` debugs the one under the
+cursor. Saving formats the file and sorts the imports.
 
 ## Keys
 
@@ -55,10 +65,22 @@ formatter config (`.clang-format`, `.prettierrc`, `ruff.toml` or `[tool.ruff]`,
 
 ## Installing
 
-Copy this folder to `%LOCALAPPDATA%\nvim` (Windows) or `~/.config/nvim` (Linux)
-and start `nvim`. Plugins install first, then mason installs the tools and
-treesitter compiles its parsers in the background. `:checkhealth` reports
-anything missing.
+1. Copy this folder to `%LOCALAPPDATA%\nvim` (Windows) or `~/.config/nvim` (Linux).
+2. In it, run the prerequisites script (`python` instead of `python3` on Windows):
+
+   ```
+   python3 install_prereqs.py --dry-run   # what is missing, and how it would be installed
+   python3 install_prereqs.py             # install it, after asking
+   ```
+
+   It uses `apt` (Debian, Ubuntu), `dnf` or `yum` (Fedora, RHEL and clones) or
+   `winget`, and only installs what is missing. Neovim, Node, Go and PowerShell
+   come from their official releases into `~/.local` where the distribution has
+   none or an old one.
+3. Open a new terminal and start `nvim`. Plugins install first, then mason
+   installs the language tools and treesitter compiles its parsers.
+
+`:checkhealth` reports anything missing.
 
 ## Needed on the machine
 
@@ -81,8 +103,10 @@ there.
 What is not installed is skipped: mason is only asked for tools whose runtime is
 on `PATH`, and the C# and PowerShell plugins stay off without theirs.
 
-Fedora pins Go (`GOTOOLCHAIN=local`), so mason is not asked to build the Go
-tools there: `sudo dnf install gopls golang-x-tools-goimports`.
+Some distributions pin their Go (`GOTOOLCHAIN=local`; Fedora does), where mason
+cannot build the newest Go tools and does not try. The script installs the
+official Go instead; `dnf install gopls delve golang-x-tools-goimports` also
+works.
 
 ## Project notes
 

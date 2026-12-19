@@ -46,6 +46,22 @@ local function when(available, packages)
 	end
 end
 
+--- Mason builds Go tools with `go install`. Some distributions (Fedora) pin Go
+--- with GOTOOLCHAIN=local, where a newer tool release fails to build, again on
+--- every start. There, install the distribution's package instead.
+local function go_tool(name)
+	return {
+		name,
+		condition = function()
+			if require("mason-registry").is_installed(name) then
+				return true
+			end
+			local result = vim.system({ "go", "env", "GOTOOLCHAIN" }, { text = true }):wait(5000)
+			return vim.trim(result.stdout or "") ~= "local"
+		end,
+	}
+end
+
 when(M.has("npm"), {
 	"bash-language-server",
 	"eslint-lsp",
@@ -57,7 +73,7 @@ when(M.has("npm"), {
 	"yaml-language-server",
 })
 when(M.has("python3", "python", "py"), { "basedpyright", "clang-format", "debugpy" })
-when(M.has("go"), { "goimports", "gopls" })
+when(M.has("go"), { go_tool("goimports"), go_tool("gopls") })
 when(M.has("cargo"), { "asm-lsp" })
 when(M.has("dotnet"), { "netcoredbg", "roslyn-language-server" })
 when(M.has("pwsh", "powershell"), { "powershell-editor-services" })

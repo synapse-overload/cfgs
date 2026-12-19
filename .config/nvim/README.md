@@ -81,6 +81,9 @@ there.
 What is not installed is skipped: mason is only asked for tools whose runtime is
 on `PATH`, and the C# and PowerShell plugins stay off without theirs.
 
+Fedora pins Go (`GOTOOLCHAIN=local`), so mason is not asked to build the Go
+tools there: `sudo dnf install gopls golang-x-tools-goimports`.
+
 ## Project notes
 
 - **C / C++:** clangd needs `compile_commands.json` to see include paths and

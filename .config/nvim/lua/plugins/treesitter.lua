@@ -1,46 +1,6 @@
 -- Treesitter on the `main` branch: the plugin only installs parsers and ships
 -- queries; highlighting is switched on here with Neovim's own API.
-local parsers = {
-	"asm",
-	"bash",
-	"c",
-	"c_sharp",
-	"cmake",
-	"cpp",
-	"css",
-	"diff",
-	"git_config",
-	"git_rebase",
-	"gitcommit",
-	"go",
-	"gomod",
-	"gosum",
-	"gowork",
-	"html",
-	"javascript",
-	"jsdoc",
-	"json",
-	"lua",
-	"luadoc",
-	"make",
-	"markdown",
-	"markdown_inline",
-	"nasm",
-	"ninja",
-	"powershell",
-	"python",
-	"query",
-	"regex",
-	"rst",
-	"rust",
-	"toml",
-	"tsx",
-	"typescript",
-	"vim",
-	"vimdoc",
-	"xml",
-	"yaml",
-}
+local parsers = require("core.parsers")
 
 local function has_parser(buf)
 	local lang = vim.treesitter.language.get_lang(vim.bo[buf].filetype)

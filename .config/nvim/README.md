@@ -67,22 +67,37 @@ demand.
 
 ## Installing
 
-1. Copy this folder to `%LOCALAPPDATA%\nvim` (Windows) or `~/.config/nvim` (Linux).
-2. In it, run the prerequisites script (`python` instead of `python3` on Windows):
+This folder lives in the [cfgs repository](https://github.com/synapse-overload/cfgs).
+On a new machine, with git and Python present:
 
-   ```
-   python3 install_prereqs.py --dry-run   # what is missing, and how it would be installed
-   python3 install_prereqs.py             # install it, after asking
-   ```
+```
+git clone https://github.com/synapse-overload/cfgs
+cd cfgs
+python3 install_prereqs.py --dry-run   # what would be done
+python3 install_prereqs.py             # do it, after asking
+```
 
-   It uses `apt` (Debian, Ubuntu), `dnf` or `yum` (Fedora, RHEL and clones) or
-   `winget`, and only installs what is missing. Neovim, Node, Go and PowerShell
-   come from their official releases into `~/.local` where the distribution has
-   none or an old one.
-3. Open a new terminal and start `nvim`. Plugins install first, then mason
-   installs the language tools and treesitter compiles its parsers.
+(`python` instead of `python3` on Windows.) The script installs what is missing
+with `apt`, `dnf`/`yum` or `winget` (official releases where a distribution's
+version is too old), links this folder to where Neovim looks for it (an existing
+configuration is renamed, not removed), and installs the plugins, language tools
+and parsers. Then open a new terminal and start `nvim`.
 
 `:checkhealth` reports anything missing.
+
+## Same setup everywhere
+
+| What | Fixed by |
+|---|---|
+| plugins and parsers | `lazy-lock.json` |
+| language servers, debuggers, formatters | `mason-lock.json` |
+| Neovim, Node, Go, PowerShell, Rust | the versions at the top of `install_prereqs.py`, used when a machine lacks them |
+| everything else (compilers, ripgrep, .NET ...) | whatever the system's package manager has |
+
+On another machine: `git pull`, run the script again.
+
+To update on purpose, on one machine, then commit the changed lock files:
+plugins with `:Lazy update`; tools with `:Mason`, `U`, then `:ToolsLock`.
 
 ## Needed on the machine
 
@@ -128,4 +143,5 @@ works.
 ## Adding a language server
 
 Add the mason package to `lua/core/tools.lua` and the server to the `servers`
-table in `lua/plugins/lsp.lua`. Installing from `:Mason` alone does not enable it.
+table in `lua/plugins/lsp.lua`, install it, and run `:ToolsLock`. Installing from
+`:Mason` alone does not enable it.

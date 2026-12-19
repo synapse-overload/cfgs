@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Install what this Neovim configuration needs.
+"""Set up this repository's Neovim configuration on a machine.
 
-    python3 install_prereqs.py             show the plan, ask, install what is missing
+    python3 install_prereqs.py             show the plan, ask, then do it
     python3 install_prereqs.py --dry-run   show the plan only
     python3 install_prereqs.py --yes       do not ask
+    python3 install_prereqs.py --prereqs-only
 
-Debian-based Linux uses apt, Red Hat-based Linux dnf (or yum), Windows winget.
-Where the distribution's package is too old for this config (Neovim, Node, Go)
-or does not exist (PowerShell), the official release goes into ~/.local.
+1. Installs what is missing: apt on Debian-based Linux, dnf (or yum) on Red
+   Hat-based Linux, winget on Windows. Where the distribution's package is too
+   old (Neovim, Node, Go) or does not exist (PowerShell), the official release
+   goes into ~/.local.
+2. Links .config/nvim into place (an existing configuration is renamed, not
+   removed), so that `git pull` updates the machine.
+3. Installs the plugins, language tools and parsers, at the versions recorded in
+   lazy-lock.json and mason-lock.json.
 
-Language servers, debuggers and formatters are not handled here: mason installs
-them when Neovim first starts.
+Run it again after a `git pull`: it only does what is left to do.
 """
 
 # Kept runnable on Python 3.6 so that it works on the older yum distributions.
@@ -27,6 +32,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 
 WINDOWS = platform.system() == "Windows"
@@ -34,6 +40,15 @@ HOME = os.path.expanduser("~")
 BIN = os.path.join(HOME, ".local", "bin")
 OPT = os.path.join(HOME, ".local", "opt")
 CARGO_BIN = os.path.join(HOME, ".cargo", "bin")
+CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".config", "nvim")
+
+# The versions this configuration is tested with: what gets installed when a
+# machine does not have the tool. (A newer one already there is left alone.)
+NEOVIM = "0.13.0"
+NODE = "26.15.1"
+GO = "1.27.5"
+POWERSHELL = "7.7.1"
+RUST = "1.100.1"
 
 
 # --- running things ---------------------------------------------------------
@@ -259,8 +274,7 @@ def unpack_release(name, release, url, sha256, links):
 
 def github_asset(repository, tag, pattern):
     """(release tag, download URL, sha256) of the matching release file."""
-    path = "latest" if tag == "latest" else "tags/" + tag
-    data = json.loads(fetch("https://api.github.com/repos/{}/releases/{}".format(repository, path)))
+    data = json.loads(fetch("https://api.github.com/repos/{}/releases/tags/{}".format(repository, tag)))
     for asset in data["assets"]:
         if re.fullmatch(pattern, asset["name"]):
             digest = (asset.get("digest") or "").replace("sha256:", "")
@@ -270,14 +284,12 @@ def github_asset(repository, tag, pattern):
 
 def release_neovim(manager):
     name = "nvim-linux-{}".format(arch("x86_64", "arm64"))
-    _, url, digest = github_asset("neovim/neovim", "stable", name + r"\.tar\.gz")
-    # "stable" moves, so name the directory after the content
-    unpack_release("nvim", digest[:12] or "stable", url, digest, ["bin/nvim"])
+    _, url, digest = github_asset("neovim/neovim", "v" + NEOVIM, name + r"\.tar\.gz")
+    unpack_release("nvim", NEOVIM, url, digest, ["bin/nvim"])
 
 
 def release_node(manager):
-    releases = json.loads(fetch("https://nodejs.org/dist/index.json"))
-    release = next(r["version"] for r in releases if r["lts"])
+    release = "v" + NODE
     name = "node-{}-linux-{}.tar.xz".format(release, arch("x64", "arm64"))
     base = "https://nodejs.org/dist/{}/".format(release)
     sums = dict(line.split()[::-1] for line in fetch(base + "SHASUMS256.txt").decode().splitlines())
@@ -285,8 +297,8 @@ def release_node(manager):
 
 
 def release_go(manager):
-    releases = json.loads(fetch("https://go.dev/dl/?mode=json"))
-    release = next(r for r in releases if r["stable"])
+    releases = json.loads(fetch("https://go.dev/dl/?mode=json&include=all"))
+    release = next(r for r in releases if r["version"] == "go" + GO)
     wanted = arch("amd64", "arm64")
     item = next(
         f for f in release["files"] if f["os"] == "linux" and f["arch"] == wanted and f["kind"] == "archive"
@@ -298,7 +310,7 @@ def release_go(manager):
 def release_powershell(manager):
     install_packages(manager, ["libicu-dev" if manager == "apt" else "libicu"])
     pattern = r"powershell-[\d.]+-linux-{}\.tar\.gz".format(arch("x64", "arm64"))
-    release, url, digest = github_asset("PowerShell/PowerShell", "latest", pattern)
+    release, url, digest = github_asset("PowerShell/PowerShell", "v" + POWERSHELL, pattern)
     unpack_release("powershell", release, url, digest, ["pwsh"])
 
 
@@ -331,9 +343,12 @@ def setup_rust(manager):
             script = os.path.join(tempfile.mkdtemp(), "rustup.sh")
             with open(script, "wb") as handle:
                 handle.write(fetch("https://sh.rustup.rs"))
-            run(["sh", script, "-y"])
+            run(["sh", script, "-y", "--default-toolchain", "none"])
         add_to_path(CARGO_BIN)
-    run(["rustup", "default", "stable"])
+        run(["rustup", "default", RUST])
+    elif not output(["rustup", "default"]):
+        run(["rustup", "default", RUST])
+    # Someone who already had rustup keeps the toolchain they chose.
     run(["rustup", "component", "add", "rust-analyzer", "clippy", "rustfmt", "rust-src"])
 
 
@@ -434,11 +449,10 @@ TOOLS = [
     tool(
         "Node.js 22.18+ with npm",
         lambda: version(["node", "--version"]) >= (22, 18) and has("npm"),
-        dnf=["nodejs", "npm"],
-        winget=["OpenJS.NodeJS.LTS"],
+        winget=["OpenJS.NodeJS.LTS", "--version", NODE],
         release=release_node,
     ),
-    tool("Go", go_ready, winget=["GoLang.Go"], release=release_go),
+    tool("Go", go_ready, winget=["GoLang.Go", "--version", GO], release=release_go),
     tool("Rust (rustup, rust-analyzer, clippy, rustfmt)", rust_ready, setup=setup_rust),
     tool(
         ".NET SDK 10+",
@@ -448,11 +462,16 @@ TOOLS = [
         ["Microsoft.DotNet.SDK.10"],
         release=release_dotnet,
     ),
-    tool("PowerShell 7", command("pwsh"), winget=["Microsoft.PowerShell"], release=release_powershell),
+    tool(
+        "PowerShell 7",
+        command("pwsh"),
+        winget=["Microsoft.PowerShell", "--version", POWERSHELL + ".0"],
+        release=release_powershell,
+    ),
     tool(
         "Neovim 0.12+",
         lambda: version(["nvim", "--version"]) >= (0, 12),
-        winget=["Neovim.Neovim"],
+        winget=["Neovim.Neovim", "--version", NEOVIM],
         release=release_neovim,
     ),
 ]
@@ -482,10 +501,64 @@ def install(item, manager):
         item["release"](manager)
 
 
+# --- the configuration itself -----------------------------------------------
+
+
+def config_destination():
+    """Where this machine's Neovim looks for its configuration."""
+    base = os.environ.get("XDG_CONFIG_HOME")
+    if not base:
+        base = os.environ["LOCALAPPDATA"] if WINDOWS else os.path.join(HOME, ".config")
+    return os.path.join(base, os.environ.get("NVIM_APPNAME") or "nvim")
+
+
+def config_linked():
+    destination = config_destination()
+    return os.path.exists(destination) and os.path.samefile(CONFIG, destination)
+
+
+def link_config():
+    """Make Neovim read the repository's folder. Nothing is deleted."""
+    if config_linked():
+        return
+    destination = config_destination()
+    os.makedirs(os.path.dirname(destination), exist_ok=True)
+    if os.path.lexists(destination):
+        backup = "{}.backup-{}".format(destination, time.strftime("%Y%m%d-%H%M%S"))
+        os.rename(destination, backup)
+        print("    the previous configuration is now " + backup)
+    if WINDOWS:  # a junction needs no administrator rights, a symlink does
+        run(["cmd", "/c", "mklink", "/J", destination, CONFIG])
+    else:
+        os.symlink(CONFIG, destination)
+        print("    linked {} -> {}".format(destination, CONFIG))
+
+
+def sync_neovim():
+    """Install the locked plugins, tools and parsers. Returns what is missing."""
+    install_parsers = "lua require('nvim-treesitter').install(require('core.parsers')):wait(900000)"
+    run(["nvim", "--headless", "+Lazy! restore", "+qa"])
+    run(["nvim", "--headless", "+MasonToolsInstallSync", "+" + install_parsers, "+qa"])
+    check = "lua io.stdout:write('\\nMISSING:' .. table.concat(require('core.tools').missing(), ' '))"
+    program = shutil.which("nvim")
+    if not program:
+        return ["nvim"]
+    done = subprocess.run(
+        [program, "--headless", "+" + check, "+qa"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        universal_newlines=True,
+        timeout=600,
+    )
+    found = re.search(r"MISSING:(.*)", done.stdout + done.stderr)
+    return found.group(1).split() if found else ["(could not check: start nvim and run :checkhealth)"]
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Install what this Neovim configuration needs.")
+    parser = argparse.ArgumentParser(description="Set up this repository's Neovim configuration.")
     parser.add_argument("--dry-run", action="store_true", help="show the plan and change nothing")
     parser.add_argument("-y", "--yes", action="store_true", help="do not ask before installing")
+    parser.add_argument("--prereqs-only", action="store_true", help="stop before touching Neovim's folders")
     options = parser.parse_args()
 
     original_path = os.environ["PATH"].split(os.pathsep)
@@ -509,14 +582,27 @@ def main():
             missing.append(item)
             print("  MISSING  {}  ->  {}".format(item["name"], how(item, manager) or "install it by hand"))
 
-    if not missing:
+    configure = not options.prereqs_only
+    if configure and not os.path.isdir(CONFIG):
+        sys.exit("Run this from a clone of the repository: {} is missing.".format(CONFIG))
+    if configure and not config_linked():
+        print("  MISSING  configuration  ->  link {} to {}".format(config_destination(), CONFIG))
+        if os.path.lexists(config_destination()):
+            print("           (what is there now is renamed to *.backup-<time>)")
+    elif configure:
+        print("  have     configuration linked at " + config_destination())
+
+    pending = bool(missing) or (configure and not config_linked())
+    if not pending:
         print("\nEverything is already here.")
-    if not missing or options.dry_run:
+    if options.dry_run:
         return 0
-    if not options.yes and input("\nInstall the missing ones? [y/N] ").strip().lower() != "y":
+    if pending and not options.yes and input("\nGo ahead? [y/N] ").strip().lower() != "y":
         return 1
 
-    if manager == "apt":
+    if not missing:
+        pass
+    elif manager == "apt":
         run(sudo() + ["apt-get", "update", "-q"])
     elif manager in ("dnf", "yum") and distribution in ("rhel", "centos", "rocky", "almalinux", "ol"):
         install_packages(manager, ["epel-release"])  # ripgrep, fd and ninja live there
@@ -531,6 +617,11 @@ def main():
         if not item["ready"]():
             failed.append(item["name"])
 
+    if configure and not failed:
+        print("\n== configuration, plugins, language tools, parsers")
+        link_config()
+        failed = sync_neovim()
+
     print("")
     if failed:
         print("Not installed, please look at the output above: " + ", ".join(failed))
@@ -538,7 +629,7 @@ def main():
         unlisted = [d for d in (BIN, CARGO_BIN) if os.path.isdir(d) and d not in original_path]
         if unlisted:
             print("Add to your PATH (in ~/.profile): " + os.pathsep.join(unlisted))
-    print("Open a new terminal, then start nvim: mason installs the language tools.")
+    print("Open a new terminal, then start nvim.")
     print("For icons, use a Nerd Font in your terminal (https://www.nerdfonts.com).")
     return 1 if failed else 0
 

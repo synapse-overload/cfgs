@@ -87,4 +87,66 @@ when(M.has("cargo"), { asm_lsp })
 when(M.has("dotnet"), { "netcoredbg", "roslyn-language-server" })
 when(M.has("pwsh", "powershell"), { "powershell-editor-services" })
 
+-- Exact versions live in mason-lock.json, so that every machine gets the same
+-- tools. To update: `:Mason`, `U`, then `:ToolsLock`, and commit the file.
+local lock_file = vim.fs.joinpath(vim.fn.stdpath("config"), "mason-lock.json")
+
+local function read_lock()
+	local file = io.open(lock_file)
+	if not file then
+		return {}
+	end
+	local ok, lock = pcall(vim.json.decode, file:read("*a"))
+	file:close()
+	return ok and lock or {}
+end
+
+--- `ensure_installed` as specs that carry the locked version.
+function M.locked()
+	local lock = read_lock()
+	return vim.tbl_map(function(entry)
+		local spec = type(entry) == "string" and { entry } or vim.tbl_extend("force", {}, entry)
+		spec.version = lock[spec[1]]
+		return spec
+	end, M.ensure_installed)
+end
+
+--- Record the installed versions. Tools this machine does not use keep theirs.
+function M.write_lock()
+	local registry = require("mason-registry")
+	local lock = read_lock()
+	for _, spec in ipairs(M.locked()) do
+		if registry.is_installed(spec[1]) then
+			lock[spec[1]] = registry.get_package(spec[1]):get_installed_version()
+		end
+	end
+	local names = vim.tbl_keys(lock)
+	table.sort(names)
+	local lines = vim.tbl_map(function(name)
+		return ('  "%s": "%s"'):format(name, lock[name])
+	end, names)
+	vim.fn.writefile(vim.split("{\n" .. table.concat(lines, ",\n") .. "\n}", "\n"), lock_file)
+end
+
+--- Tools and parsers that should be here but are not, or are another version.
+function M.missing()
+	local registry = require("mason-registry")
+	local missing = {}
+	for _, spec in ipairs(M.locked()) do
+		if not spec.condition or spec.condition() then
+			local found = registry.is_installed(spec[1])
+				and (not spec.version or registry.get_package(spec[1]):get_installed_version() == spec.version)
+			if not found then
+				missing[#missing + 1] = spec[1]
+			end
+		end
+	end
+	for _, parser in ipairs(require("core.parsers")) do
+		if #vim.api.nvim_get_runtime_file("parser/" .. parser .. ".so", false) == 0 then
+			missing[#missing + 1] = "parser:" .. parser
+		end
+	end
+	return missing
+end
+
 return M

@@ -105,8 +105,12 @@ return {
 		lazy = false,
 		dependencies = { "mason-org/mason.nvim" },
 		config = function()
+			local tools = require("core.tools")
+			vim.api.nvim_create_user_command("ToolsLock", tools.write_lock, {
+				desc = "Record the installed tool versions in mason-lock.json",
+			})
 			require("mason-tool-installer").setup({
-				ensure_installed = require("core.tools").ensure_installed,
+				ensure_installed = tools.locked(),
 				-- Not in headless runs: quitting would cut installs off half way.
 				-- (`:MasonToolsInstallSync` installs from a script.)
 				run_on_start = #vim.api.nvim_list_uis() > 0,

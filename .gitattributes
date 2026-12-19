@@ -1,0 +1,2 @@
+.config/nvim/** text eol=lf
+install_prereqs.py text eol=lf

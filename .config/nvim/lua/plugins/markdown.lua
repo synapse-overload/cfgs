@@ -1,16 +1,16 @@
 return {
 	{
-		-- Live in-browser markdown preview
-		"selimacerbas/markdown-preview.nvim",
+		-- Live in-browser markdown preview (formerly markdown-preview.nvim)
+		"selimacerbas/mdkite.nvim",
 		ft = "markdown",
-		dependencies = { "selimacerbas/live-server.nvim" },
+		cmd = "MdKite",
+		dependencies = { "selimacerbas/kitehost.nvim" },
 		config = function()
-			require("markdown_preview").setup({
-				-- all optional; sane defaults shown
-				instance_mode = "takeover", -- "takeover" (one tab) or "multi" (tab per instance)
-				port = 0, -- 0 = auto (8421 for takeover, OS-assigned for multi)
+			require("mdkite").setup({
+				instance_mode = "takeover", -- one tab; "multi" for a tab per instance
+				port = 0, -- auto
 				open_browser = true,
-				default_theme = "dark", -- "dark" or "light"; initial preview theme
+				default_theme = "dark",
 				debounce_ms = 300,
 			})
 		end,

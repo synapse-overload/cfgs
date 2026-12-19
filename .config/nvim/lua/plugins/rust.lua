@@ -1,26 +1,39 @@
 return {
 	{
-		-- Rust: rust-analyzer lifecycle, :RustLsp commands, DAP integration.
-		-- Pinned to the v8 line: that is the last series supporting Neovim 0.11.
-		-- (current/main requires Neovim 0.12+.)
+		-- rust-analyzer lifecycle, :RustLsp commands, DAP integration.
+		-- rust-analyzer itself comes from rustup, so it matches the toolchain.
 		"mrcjkb/rustaceanvim",
-		version = "^8",
-		-- Upstream guidance: the plugin is already lazy (pure ftplugin);
-		-- do not lazy-load it via lazy.nvim.
-		lazy = false,
+		version = "^9",
+		lazy = false, -- already lazy (it is a filetype plugin)
 		init = function()
-			vim.g.rustaceanvim = {
-				-- LSP keymaps come from the shared `LspAttach` autocommand in
-				-- lua/plugins/lsp.lua (no per-server on_attach needed).
-				-- rust-analyzer is started by rustaceanvim itself.
-				server = {
-					default_settings = {
-						["rust-analyzer"] = {},
+			vim.g.rustaceanvim = function()
+				return {
+					tools = { float_win_config = { border = "rounded" } },
+					server = {
+						default_settings = {
+							["rust-analyzer"] = {
+								cargo = { allFeatures = true, buildScripts = { enable = true } },
+								checkOnSave = true,
+								check = { command = "clippy" },
+								procMacro = { enable = true },
+								lens = { enable = true },
+								inlayHints = {
+									bindingModeHints = { enable = true },
+									closureReturnTypeHints = { enable = "always" },
+								},
+							},
+						},
 					},
-				},
-				-- DAP integration discovers the mason-installed codelldb adapter.
-				dap = {},
-			}
+					-- Point at codelldb.exe directly: the mason .cmd shim is unreliable on Windows.
+					dap = { adapter = require("dbg.codelldb").adapter() },
+				}
+			end
 		end,
+		keys = {
+			{ "<leader>rs", "<cmd>RustLsp hover actions<cr>", ft = "rust", desc = "Rust hover/actions" },
+			{ "<leader>rR", "<cmd>RustLsp runnables<cr>", ft = "rust", desc = "Rust runnables" },
+			{ "<leader>rD", "<cmd>RustLsp debuggables<cr>", ft = "rust", desc = "Rust debuggables" },
+			{ "<leader>rm", "<cmd>RustLsp expandMacro<cr>", ft = "rust", desc = "Expand Rust macro" },
+		},
 	},
 }

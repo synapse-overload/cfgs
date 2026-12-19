@@ -1,3 +1,13 @@
+## Neovim
+
+```
+python3 install_prereqs.py    # `python` on Windows; --dry-run shows the plan first
+```
+
+Installs what `.config/nvim` needs, links it into place and installs the plugins and language tools at the recorded versions. See [.config/nvim/README.md](.config/nvim/README.md).
+
+## Vim and shell
+
 1. Don't forget to run `:PlugInstall` after you've copied everything in your homedir.
 2. Install ccls on your system, it's better than clangd because it allows multiple subprojects to have their own `compile_commands.json` or `.ccls` file
 3. For your own sanity when using Autotools projects or ones that just use make also install `bear` in order to 

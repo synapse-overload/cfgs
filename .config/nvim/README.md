@@ -61,7 +61,9 @@ Press either and wait to see what follows.
 
 On for Rust, Lua and Go. For other languages only when the project has a
 formatter config (`.clang-format`, `.prettierrc`, `ruff.toml` or `[tool.ruff]`,
-`.editorconfig` for C#). `Space f` formats anything on demand.
+`.editorconfig` for C#), looked for from the file's folder up to the repository
+root. One in your home directory does not count. `Space f` formats anything on
+demand.
 
 ## Installing
 

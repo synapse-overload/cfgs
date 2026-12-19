@@ -1,8 +1,9 @@
 -- Formatting with external tools, falling back to the language server.
 --
 -- Format on save runs for Rust, Lua and Go, and for other languages only when
--- the project carries a formatter config, so that saving a file in someone
--- else's project does not reformat all of it. `<leader>uf` turns it off.
+-- the project itself carries a formatter config (one in the home directory does
+-- not count), so that saving a file in someone else's project does not reformat
+-- all of it. `<leader>uf` turns it off.
 
 local prettier = { "prettierd", "prettier", stop_after_first = true }
 local prettier_files = {
@@ -33,23 +34,53 @@ local project_configs = {
 	html = prettier_files,
 }
 
+--- Canonical form of a path, so that two spellings of a folder compare equal.
+local function canonical(path)
+	path = vim.fs.normalize(vim.uv.fs_realpath(path) or path)
+	return require("core.tools").is_win and path:lower() or path
+end
+
+--- The first of `names` that belongs to the file's project: looks from the
+--- file's folder up to the repository root, and never in the home directory or
+--- above it. A personal ~/.clang-format must not reformat every file under home.
+local function find_in_project(buf, names)
+	local file = vim.api.nvim_buf_get_name(buf)
+	if file == "" then
+		return nil
+	end
+	local home = canonical(vim.uv.os_homedir())
+	local dir = vim.fs.dirname(vim.fs.normalize(file))
+	while canonical(dir) ~= home do
+		for _, name in ipairs(names) do
+			local path = vim.fs.joinpath(dir, name)
+			if vim.uv.fs_stat(path) then
+				return path
+			end
+		end
+		local parent = vim.fs.dirname(dir)
+		if vim.uv.fs_stat(vim.fs.joinpath(dir, ".git")) or parent == dir then
+			return nil
+		end
+		dir = parent
+	end
+end
+
 local function project_opts_in(buf, ft)
 	if ft == "python" then
-		if vim.fs.root(buf, { "ruff.toml", ".ruff.toml" }) then
+		if find_in_project(buf, { "ruff.toml", ".ruff.toml" }) then
 			return true
 		end
-		local root = vim.fs.root(buf, "pyproject.toml")
-		if not root then
-			return false
-		end
-		for line in io.lines(vim.fs.joinpath(root, "pyproject.toml")) do
-			if line:match("^%[tool%.ruff") then
-				return true
+		local pyproject = find_in_project(buf, { "pyproject.toml" })
+		if pyproject then
+			for line in io.lines(pyproject) do
+				if line:match("^%[tool%.ruff") then
+					return true
+				end
 			end
 		end
 		return false
 	end
-	return project_configs[ft] ~= nil and vim.fs.root(buf, project_configs[ft]) ~= nil
+	return project_configs[ft] ~= nil and find_in_project(buf, project_configs[ft]) ~= nil
 end
 
 return {

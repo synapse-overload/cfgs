@@ -1,38 +1,131 @@
+-- Formatting with external tools, falling back to the language server.
+--
+-- Format on save runs for Rust, Lua and Go, and for other languages only when
+-- the project carries a formatter config, so that saving a file in someone
+-- else's project does not reformat all of it. `<leader>uf` turns it off.
+
+local prettier = { "prettierd", "prettier", stop_after_first = true }
+local prettier_files = {
+	".prettierrc",
+	".prettierrc.json",
+	".prettierrc.yaml",
+	".prettierrc.yml",
+	".prettierrc.js",
+	".prettierrc.cjs",
+	".prettierrc.mjs",
+	"prettier.config.js",
+	"prettier.config.cjs",
+	"prettier.config.mjs",
+}
+local clang_files = { ".clang-format", "_clang-format" }
+
+local always = { rust = true, lua = true, go = true }
+local project_configs = {
+	c = clang_files,
+	cpp = clang_files,
+	cs = { ".editorconfig" },
+	javascript = prettier_files,
+	javascriptreact = prettier_files,
+	typescript = prettier_files,
+	typescriptreact = prettier_files,
+	json = prettier_files,
+	css = prettier_files,
+	html = prettier_files,
+}
+
+local function project_opts_in(buf, ft)
+	if ft == "python" then
+		if vim.fs.root(buf, { "ruff.toml", ".ruff.toml" }) then
+			return true
+		end
+		local root = vim.fs.root(buf, "pyproject.toml")
+		if not root then
+			return false
+		end
+		for line in io.lines(vim.fs.joinpath(root, "pyproject.toml")) do
+			if line:match("^%[tool%.ruff") then
+				return true
+			end
+		end
+		return false
+	end
+	return project_configs[ft] ~= nil and vim.fs.root(buf, project_configs[ft]) ~= nil
+end
+
 return {
 	{
-		-- Formatting via external tools, with LSP fallback (:Format).
-		-- lazy.nvim registers stubs for the commands below, so the plugin loads
-		-- on first :Format even though the real command is created in config().
 		"stevearc/conform.nvim",
+		event = "BufWritePre",
 		cmd = { "Format", "ConformInfo" },
+		keys = {
+			{
+				"<leader>f",
+				function()
+					require("conform").format({ async = true })
+				end,
+				desc = "Format buffer",
+			},
+			{
+				",cf", -- format just the selected lines
+				function()
+					local first, last = vim.fn.line("v"), vim.fn.line(".")
+					if first > last then
+						first, last = last, first
+					end
+					vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "n", false)
+					-- Explicit range: conform's own stops a character short of the
+					-- line end, and stylua skips what is not entirely inside it.
+					vim.cmd({ cmd = "Format", range = { first, last } })
+				end,
+				mode = "x",
+				desc = "Format selection",
+			},
+			{
+				"<leader>uf",
+				function()
+					vim.g.disable_autoformat = not vim.g.disable_autoformat
+					vim.notify("Format on save: " .. (vim.g.disable_autoformat and "off" or "on"))
+				end,
+				desc = "Toggle format on save",
+			},
+		},
 		config = function()
 			require("conform").setup({
+				default_format_opts = { lsp_format = "fallback" },
 				formatters_by_ft = {
-					lua = { "stylua" },
-					-- Conform runs multiple formatters sequentially
-					python = { "black", "isort" },
-					-- stop_after_first: run only the first available formatter
-					javascript = { "prettierd", "prettier", stop_after_first = true },
-					markdown = { "prettierd", "prettier", stop_after_first = true },
-					yaml = { "yamlfmt" },
-					sh = { "shfmt" },
-					zsh = { "shfmt" },
-					json = { "fixjson" },
 					c = { "clang-format" },
 					cpp = { "clang-format" },
+					css = prettier,
 					go = { "goimports", "gofmt" },
-					-- xml: no entry on purpose — :Format falls back to lemminx (LSP).
-					-- rust: no entry on purpose — :Format falls back to rust-analyzer.
+					html = prettier,
+					javascript = prettier,
+					javascriptreact = prettier,
+					json = prettier,
+					jsonc = prettier,
+					lua = { "stylua" },
+					markdown = prettier,
+					python = { "ruff_organize_imports", "ruff_format" },
+					rust = { "rustfmt" },
+					sh = { "shfmt" },
+					typescript = prettier,
+					typescriptreact = prettier,
+					yaml = { "yamlfmt" },
+					zsh = { "shfmt" },
+					-- cs, ps1, xml, asm: no entry, the language server formats them.
 				},
+				formatters = { shfmt = { prepend_args = { "-i", "2" } } },
+				format_on_save = function(buf)
+					if vim.g.disable_autoformat or vim.b[buf].disable_autoformat then
+						return
+					end
+					local ft = vim.bo[buf].filetype
+					if always[ft] or project_opts_in(buf, ft) then
+						return { timeout_ms = 3000 }
+					end
+				end,
 			})
 
-			require("conform").formatters.shfmt = {
-				prepend_args = { "-i", "2" },
-				-- The base args are { "-filename", "$FILENAME" } so the final args will be
-				-- { "-i", "2", "-filename", "$FILENAME" }
-			}
-
-			-- :Format — whole buffer, or the given range (:'<,'>Format)
+			-- :Format -- whole buffer, or the given range (:'<,'>Format)
 			vim.api.nvim_create_user_command("Format", function(args)
 				local range = nil
 				if args.count ~= -1 then
@@ -42,20 +135,8 @@ return {
 						["end"] = { args.line2, end_line:len() },
 					}
 				end
-				require("conform").format({ async = true, lsp_fallback = true, range = range })
+				require("conform").format({ async = true, range = range })
 			end, { range = true })
 		end,
-	},
-
-	{
-		-- Auto-install the formatters conform references, via mason.
-		-- Loads (and thus loads conform) shortly after startup, off the critical path.
-		"zapling/mason-conform.nvim",
-		event = "VeryLazy",
-		dependencies = {
-			"williamboman/mason.nvim",
-			"stevearc/conform.nvim",
-		},
-		opts = {},
 	},
 }

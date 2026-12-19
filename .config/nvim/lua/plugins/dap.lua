@@ -1,123 +1,89 @@
--- Debugging (DAP) for C/C++ via codelldb. Rust debugging goes through
--- rustaceanvim (`:RustLsp debuggables`), which discovers the same
--- mason-installed codelldb on its own.
+-- Debugging (DAP). Adapters and launch configurations live in lua/dbg/, one
+-- file per language; PowerShell's come from powershell.nvim.
+
+local function dap(method)
+	return function()
+		require("dap")[method]()
+	end
+end
+
 return {
 	{
 		"mfussenegger/nvim-dap",
-		-- VeryLazy (not startup): lets mason-nvim-dap install codelldb in the
-		-- background; the F-keys below also load it on demand.
-		event = "VeryLazy",
-		keys = {
-			{
-				"<F5>",
-				function()
-					require("dap").continue()
-				end,
-				desc = "DAP: Continue",
-			},
-			{
-				"<F9>",
-				function()
-					require("dap").toggle_breakpoint()
-				end,
-				desc = "DAP: Toggle breakpoint",
-			},
-			{
-				"<F10>",
-				function()
-					require("dap").step_over()
-				end,
-				desc = "DAP: Step over",
-			},
-			{
-				"<S-F11>",
-				function()
-					require("dap").step_into()
-				end,
-				desc = "DAP: Step into",
-			},
-			{
-				"<S-F12>",
-				function()
-					require("dap").step_out()
-				end,
-				desc = "DAP: Step out",
-			},
-		},
 		dependencies = {
 			{ "rcarriga/nvim-dap-ui", dependencies = { "nvim-neotest/nvim-nio" } },
 			"theHamsta/nvim-dap-virtual-text",
+			"mfussenegger/nvim-dap-python",
+			"jbyuki/one-small-step-for-vimkind",
+		},
+		keys = {
+			{ "<F5>", dap("continue"), desc = "DAP: Start / continue" },
+			{ "<F9>", dap("toggle_breakpoint"), desc = "DAP: Toggle breakpoint" },
+			{ "<F10>", dap("step_over"), desc = "DAP: Step over" },
+			{ "<S-F11>", dap("step_into"), desc = "DAP: Step into" },
+			{ "<S-F12>", dap("step_out"), desc = "DAP: Step out" },
+			-- Some terminals report Shift+F11 / Shift+F12 as F23 / F24.
+			{ "<F23>", dap("step_into"), desc = "DAP: Step into" },
+			{ "<F24>", dap("step_out"), desc = "DAP: Step out" },
+
+			{ "<leader>db", dap("toggle_breakpoint"), desc = "Toggle breakpoint" },
 			{
-				"jay-babu/mason-nvim-dap.nvim",
-				dependencies = { "williamboman/mason.nvim" },
-				opts = {
-					-- Install the codelldb adapter (best-in-class for Rust/C/C++ on Linux/WSL2).
-					ensure_installed = { "codelldb" },
-					handlers = {},
-				},
+				"<leader>dB",
+				function()
+					require("dap").set_breakpoint(vim.fn.input("Condition: "))
+				end,
+				desc = "Conditional breakpoint",
+			},
+			{
+				"<leader>dL",
+				function()
+					require("dap").set_breakpoint(nil, nil, vim.fn.input("Log message: "))
+				end,
+				desc = "Set logpoint",
+			},
+			{ "<leader>dc", dap("continue"), desc = "Start/continue debugger" },
+			{ "<leader>df", dap("step_into"), desc = "Step into function" },
+			{ "<leader>do", dap("step_over"), desc = "Step over" },
+			{ "<leader>dO", dap("step_out"), desc = "Step out" },
+			{ "<leader>dx", dap("terminate"), desc = "Terminate debugger" },
+			{
+				"<leader>da",
+				function()
+					require("dbg").attach()
+				end,
+				desc = "Attach debugger",
+			},
+			{
+				"<leader>dt",
+				function()
+					require("dbg").debug_test()
+				end,
+				desc = "Debug test (or current file)",
+			},
+			{
+				"<leader>dl",
+				function()
+					require("osv").launch({ port = 8086 })
+				end,
+				desc = "Start Lua debug server in this Neovim",
+			},
+			{
+				"<leader>du",
+				function()
+					require("dapui").toggle()
+				end,
+				desc = "Toggle debugger UI",
+			},
+			{
+				"<leader>dr",
+				function()
+					require("dap").repl.toggle()
+				end,
+				desc = "Toggle debug REPL",
 			},
 		},
 		config = function()
-			local dap = require("dap")
-			local dapui = require("dapui")
-
-			-- Inline variable values while debugging
-			require("nvim-dap-virtual-text").setup({})
-
-			-- Auto-open/close the UI with the debug session
-			dapui.setup()
-			dap.listeners.after.event_initialized["dapui_config"] = function()
-				dapui.open()
-			end
-			dap.listeners.before.event_terminated["dapui_config"] = function()
-				dapui.close()
-			end
-			dap.listeners.before.event_exited["dapui_config"] = function()
-				dapui.close()
-			end
-
-			-- Mason puts a `codelldb` shim on PATH; resolve it explicitly so the
-			-- adapter works regardless of load order.
-			local function codelldb_command()
-				local exe = vim.fn.exepath("codelldb")
-				if exe ~= "" then
-					return exe
-				end
-				return "codelldb"
-			end
-
-			dap.adapters.codelldb = {
-				type = "server",
-				port = "${port}",
-				executable = {
-					command = codelldb_command(),
-					args = { "--port", "${port}" },
-				},
-			}
-
-			dap.configurations.cpp = {
-				{
-					name = "Launch (codelldb)",
-					type = "codelldb",
-					request = "launch",
-					program = function()
-						return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/", "file")
-					end,
-					cwd = "${workspaceFolder}",
-					stopOnEntry = false,
-					args = {},
-				},
-				{
-					-- If you get "Operation not permitted", relax ptrace_scope:
-					--   echo 0 | sudo tee /proc/sys/kernel/yama/ptrace_scope
-					name = "Attach to process (codelldb)",
-					type = "codelldb",
-					request = "attach",
-					pid = require("dap.utils").pick_process,
-					args = {},
-				},
-			}
-			dap.configurations.c = dap.configurations.cpp
+			require("dbg").setup()
 		end,
 	},
 }

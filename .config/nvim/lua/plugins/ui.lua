@@ -2,29 +2,27 @@ return {
 	{ "nvim-tree/nvim-web-devicons", lazy = true },
 
 	{
-		-- Ctags sidebar; also feeds the "current tag" lualine component below,
-		-- so it stays eager (the component calls tagbar#currenttag directly).
-		"preservim/tagbar",
+		-- Symbol outline and "where am I" for the statusline (replaces tagbar,
+		-- which needs ctags).
+		"stevearc/aerial.nvim",
+		event = { "BufReadPost", "BufNewFile" },
+		cmd = { "AerialToggle", "AerialNavToggle" },
+		dependencies = { "nvim-tree/nvim-web-devicons" },
+		keys = { { "<leader>cs", "<cmd>AerialToggle<cr>", desc = "[C]ode [S]ymbol outline" } },
+		opts = { backends = { "treesitter", "lsp", "markdown", "man" } },
 	},
 
 	{
-		-- Set lualine as statusline. See `:help lualine.txt`
 		"nvim-lualine/lualine.nvim",
+		dependencies = { "nvim-tree/nvim-web-devicons", "stevearc/aerial.nvim" },
 		opts = {
-			options = {
-				icons_enabled = true,
-				theme = "auto",
-				-- component_separators = '|',
-				-- section_separators = '',
-			},
-			tabline = {
-				lualine_a = { "buffers" },
-			},
+			options = { icons_enabled = true, theme = "auto" },
+			tabline = { lualine_a = { "buffers" } },
 			sections = {
 				lualine_a = { "mode" },
 				lualine_b = { "branch", "diff", "diagnostics" },
 				lualine_c = { { "filename", path = 2 } },
-				lualine_x = { "%{tagbar#currenttag('[%s] ','')}", "encoding", "fileformat", "filetype" },
+				lualine_x = { "aerial", "encoding", "fileformat", "filetype" },
 				lualine_y = { "progress" },
 				lualine_z = { "location" },
 			},
@@ -34,24 +32,24 @@ return {
 	{
 		"folke/which-key.nvim",
 		event = "VeryLazy",
-		config = function()
-			local wk = require("which-key")
-			wk.setup({})
-			wk.add({
+		opts = {
+			spec = {
 				{ "<leader>c", group = "[C]ode" },
-				{ "<leader>d", group = "[D]ocument" },
+				{ "<leader>d", group = "[D]ebug / [D]ocument" },
+				{ "<leader>f", group = "[F]ind / [F]ormat" },
 				{ "<leader>g", group = "[G]it" },
-				{ "<leader>h", group = "More git" },
-				{ "<leader>r", group = "[R]ename" },
+				{ "<leader>h", group = "Git [H]unk" },
+				{ "<leader>k", group = "[K]ill diagnostics" },
+				{ "<leader>p", group = "[P]owerShell" },
+				{ "<leader>r", group = "[R]ename / [R]ust" },
 				{ "<leader>s", group = "[S]earch" },
+				{ "<leader>u", group = "Toggle" },
 				{ "<leader>w", group = "[W]orkspace" },
-				{ "<leader>k", group = "[K]ill" },
-				{ "<leader>f", group = "[f]iddle" },
-				-- Comma is the secondary "navigation" leader (Space is the primary leader)
+				-- Comma is the secondary "navigation" leader
 				{ ",", group = "navigation" },
-				{ ",c", group = "[c]ode" },
-			})
-		end,
+				{ ",c", group = "[c]ode", mode = "x" },
+			},
+		},
 	},
 
 	{
@@ -64,9 +62,6 @@ return {
 		},
 	},
 
-	{
-		-- Syntax highlighting for log files
-		"fei6409/log-highlight.nvim",
-		opts = {},
-	},
+	-- Syntax highlighting for log files
+	{ "fei6409/log-highlight.nvim", opts = {} },
 }

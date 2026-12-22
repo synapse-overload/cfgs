@@ -56,6 +56,21 @@ return {
 			"williamboman/mason.nvim",
 			"stevearc/conform.nvim",
 		},
-		opts = {},
+		opts = function()
+			-- Skip formatters whose installer is missing (see :Prereqs).
+			local _, blocked = require("core.prereqs").keep({
+				stylua = "prebuilt",
+				black = "python",
+				isort = "python",
+				prettierd = "npm",
+				prettier = "npm",
+				yamlfmt = "prebuilt",
+				shfmt = "prebuilt",
+				fixjson = "npm",
+				["clang-format"] = "python",
+				goimports = "go",
+			})
+			return { ignore_install = blocked }
+		end,
 	},
 }

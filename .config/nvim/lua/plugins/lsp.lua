@@ -30,16 +30,19 @@ return {
 				dependencies = { "williamboman/mason.nvim" },
 				opts = {
 					-- Auto-install the servers we configure (clangd uses the system binary).
-					ensure_installed = {
-						"bashls",
-						"lua_ls",
-						"pyright",
-						"gopls",
-						"jsonls",
-						"yamlls",
-						"lemminx", -- XML
-						"asm_lsp", -- x86/x86-64/ARM/RISC-V assembly
-					},
+					-- Each server is listed with what Mason needs to install it.
+					ensure_installed = (
+						require("core.prereqs").keep({
+							bashls = "npm",
+							lua_ls = "prebuilt",
+							pyright = "npm",
+							gopls = "go",
+							jsonls = "npm",
+							yamlls = "npm",
+							lemminx = "prebuilt", -- XML
+							asm_lsp = "cargo", -- x86/x86-64/ARM/RISC-V assembly
+						})
+					),
 					-- On 0.11 mason-lspconfig auto-enables installed servers via vim.lsp.enable.
 					-- Exclude rust_analyzer so it never double-starts alongside rustaceanvim.
 					automatic_enable = { exclude = { "rust_analyzer" } },
@@ -200,7 +203,12 @@ return {
 			for server_name, config in pairs(servers) do
 				config.capabilities = vim.tbl_deep_extend("force", {}, capabilities, config.capabilities or {})
 				vim.lsp.config(server_name, config)
-				vim.lsp.enable(server_name)
+				-- Skip servers that are not installed; mason-lspconfig enables its own
+				-- once their install finishes.
+				local cmd = vim.lsp.config[server_name].cmd
+				if type(cmd) ~= "table" or vim.fn.executable(cmd[1]) == 1 then
+					vim.lsp.enable(server_name)
+				end
 			end
 		end,
 	},

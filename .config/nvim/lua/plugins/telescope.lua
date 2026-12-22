@@ -74,16 +74,16 @@ return {
 			},
 			{
 				"<leader>sw",
-				function()
+				require("core.prereqs").with("rg", function()
 					require("telescope.builtin").grep_string()
-				end,
+				end),
 				desc = "[S]earch current [W]ord",
 			},
 			{
 				"<leader>sg",
-				function()
+				require("core.prereqs").with("rg", function()
 					require("telescope.builtin").live_grep()
-				end,
+				end),
 				desc = "[S]earch by [G]rep",
 			},
 			{
@@ -102,9 +102,9 @@ return {
 			},
 			{
 				"<leader>fg",
-				function()
+				require("core.prereqs").with("rg", function()
 					require("telescope").extensions.live_grep_args.live_grep_args()
-				end,
+				end),
 				desc = "[g]rep params",
 			},
 		},

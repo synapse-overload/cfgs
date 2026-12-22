@@ -33,9 +33,8 @@ return {
 			"mfussenegger/nvim-lint",
 		},
 		opts = {
-			ensure_installed = {
-				"shellcheck", -- used by bashls, not by nvim-lint (see note above)
-			},
+			-- shellcheck is used by bashls, not by nvim-lint (see note above)
+			ensure_installed = (require("core.prereqs").keep({ shellcheck = "prebuilt" })),
 			automatic_installation = false,
 			quiet_mode = false,
 		},

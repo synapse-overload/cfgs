@@ -21,6 +21,10 @@ return {
 				-- DAP integration discovers the mason-installed codelldb adapter.
 				dap = {},
 			}
+			-- Without rust-analyzer, stay quiet instead of erroring on every .rs file.
+			if not require("core.prereqs").has("rust-analyzer") then
+				vim.g.rustaceanvim = { server = { auto_attach = false } }
+			end
 		end,
 	},
 }

@@ -31,12 +31,54 @@ return {
 		branch = "main",
 		-- The rewrite does not support lazy-loading.
 		lazy = false,
-		build = ":TSUpdate",
+		build = function()
+			require("core.prereqs").ensure_tree_sitter(function(usable)
+				if usable then
+					require("nvim-treesitter").update()
+				end
+			end)
+		end,
 		config = function()
 			require("nvim-treesitter").setup({})
 
-			-- No-op for parsers that are already installed; runs asynchronously.
-			require("nvim-treesitter").install(parsers)
+			-- Install missing parsers in the background, if this machine can build them
+			-- (see :Prereqs). Until then those languages use basic highlighting.
+			local installed = require("nvim-treesitter").get_installed("parsers")
+			local missing = vim.tbl_filter(function(lang)
+				return not vim.list_contains(installed, lang)
+			end, parsers)
+			if #missing > 0 then
+				-- After startup, so that every plugin (Mason included) is registered.
+				vim.api.nvim_create_autocmd("User", {
+					pattern = "VeryLazy",
+					once = true,
+					callback = function()
+						require("core.prereqs").ensure_tree_sitter(function(usable)
+							if not usable then
+								return
+							end
+							require("nvim-treesitter").install(missing):await(vim.schedule_wrap(function()
+								-- Switch buffers that are already open over to the new parsers.
+								for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+									if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].filetype ~= "" then
+										vim.api.nvim_buf_call(buf, function()
+											for _, group in ipairs({
+												"user-treesitter-start",
+												"user-treesitter-textobjects",
+											}) do
+												vim.api.nvim_exec_autocmds(
+													"FileType",
+													{ group = group, pattern = vim.bo[buf].filetype }
+												)
+											end
+										end)
+									end
+								end
+							end))
+						end)
+					end,
+				})
+			end
 
 			-- Highlighting is no longer a nvim-treesitter module: start it per buffer.
 			-- pcall because a parser may still be installing or not exist for the filetype.

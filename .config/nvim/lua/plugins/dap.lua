@@ -52,7 +52,7 @@ return {
 				dependencies = { "williamboman/mason.nvim" },
 				opts = {
 					-- Install the codelldb adapter (best-in-class for Rust/C/C++ on Linux/WSL2).
-					ensure_installed = { "codelldb" },
+					ensure_installed = (require("core.prereqs").keep({ codelldb = "prebuilt" })),
 					handlers = {},
 				},
 			},

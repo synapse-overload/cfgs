@@ -3,7 +3,8 @@ return {
 		-- Live in-browser markdown preview
 		"selimacerbas/mdkite.nvim",
 		ft = "markdown",
-		dependencies = { "selimacerbas/kitehost.nvim" },
+		-- lazy = true: mdkite's own spec would otherwise load kitehost at startup.
+		dependencies = { { "selimacerbas/kitehost.nvim", lazy = true } },
 		config = function()
 			require("mdkite").setup({
 				-- all optional; sane defaults shown

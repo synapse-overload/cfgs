@@ -49,9 +49,22 @@ return {
 
 			-- Incremental selection is built into Neovim 0.12+ as `an` / `in`
 			-- (visual mode); keep the old <c-space> / <M-space> muscle memory.
-			vim.keymap.set("n", "<c-space>", "van", { remap = true, desc = "Select treesitter node" })
-			vim.keymap.set("x", "<c-space>", "an", { remap = true, desc = "Grow selection" })
-			vim.keymap.set("x", "<M-space>", "in", { remap = true, desc = "Shrink selection" })
+			-- Do nothing, rather than print an LSP notice, when neither a parser nor a
+			-- language server can answer.
+			local function node_select(mode, lhs, keys, desc)
+				vim.keymap.set(mode, lhs, function()
+					if
+						vim.treesitter.get_parser(0, nil, { error = false })
+						or #vim.lsp.get_clients({ bufnr = 0, method = "textDocument/selectionRange" }) > 0
+					then
+						return keys
+					end
+					return ""
+				end, { expr = true, remap = true, desc = desc })
+			end
+			node_select("n", "<c-space>", "van", "Select treesitter node")
+			node_select("x", "<c-space>", "an", "Grow selection")
+			node_select("x", "<M-space>", "in", "Shrink selection")
 		end,
 	},
 	{
@@ -59,10 +72,6 @@ return {
 		branch = "main",
 		dependencies = { "nvim-treesitter/nvim-treesitter" },
 		lazy = false,
-		init = function()
-			-- Stop built-in ftplugin mappings (e.g. ]] and [[) from shadowing ours.
-			vim.g.no_plugin_maps = true
-		end,
 		config = function()
 			require("nvim-treesitter-textobjects").setup({
 				select = { lookahead = true },
@@ -81,12 +90,6 @@ return {
 				ac = "@class.outer",
 				ic = "@class.inner",
 			}
-			for lhs, query in pairs(selects) do
-				vim.keymap.set({ "x", "o" }, lhs, function()
-					select.select_textobject(query, "textobjects")
-				end, { desc = "Select " .. query })
-			end
-
 			local moves = {
 				["]m"] = { move.goto_next_start, "@function.outer" },
 				["]]"] = { move.goto_next_start, "@class.outer" },
@@ -97,11 +100,51 @@ return {
 				["[M"] = { move.goto_previous_end, "@function.outer" },
 				["[]"] = { move.goto_previous_end, "@class.outer" },
 			}
-			for lhs, spec in pairs(moves) do
-				vim.keymap.set({ "n", "x", "o" }, lhs, function()
-					spec[1](spec[2], "textobjects")
-				end, { desc = "Go to " .. spec[2] })
-			end
+
+			-- Map per buffer, and only what the language's textobjects query supports.
+			-- Everywhere else the ftplugin or native motions stay in place, so these
+			-- keys never error in buffers without a parser. This runs after the
+			-- built-in ftplugins, so ours win where both exist.
+			vim.api.nvim_create_autocmd("FileType", {
+				group = vim.api.nvim_create_augroup("user-treesitter-textobjects", { clear = true }),
+				callback = function(args)
+					local buf = args.buf
+					local ok, parser = pcall(vim.treesitter.get_parser, buf, nil, { error = false })
+					if not ok or not parser then
+						return
+					end
+					local query_ok, query = pcall(vim.treesitter.query.get, parser:lang(), "textobjects")
+					if not query_ok or not query then
+						return
+					end
+
+					local undo = {}
+					local function map(modes, lhs, capture, rhs, desc)
+						if vim.list_contains(query.captures, capture:sub(2)) then
+							vim.keymap.set(modes, lhs, rhs, { buffer = buf, desc = desc .. " " .. capture })
+							undo[#undo + 1] = "silent! unmap <buffer> " .. lhs
+						end
+					end
+
+					for lhs, capture in pairs(selects) do
+						map({ "x", "o" }, lhs, capture, function()
+							select.select_textobject(capture, "textobjects")
+						end, "Select")
+					end
+					for lhs, spec in pairs(moves) do
+						map({ "n", "x", "o" }, lhs, spec[2], function()
+							spec[1](spec[2], "textobjects")
+						end, "Go to")
+					end
+
+					-- Drop the maps again if the buffer's filetype changes.
+					local previous = vim.b[buf].undo_ftplugin
+					if previous and previous ~= "" then
+						table.insert(undo, 1, previous)
+					end
+					vim.b[buf].undo_ftplugin = table.concat(undo, " | ")
+				end,
+			})
 
 			vim.keymap.set("n", "<leader>a", function()
 				swap.swap_next("@parameter.inner")

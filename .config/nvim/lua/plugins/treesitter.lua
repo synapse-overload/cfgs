@@ -141,6 +141,11 @@ return {
 				["[["] = { move.goto_previous_start, "@class.outer" },
 				["[M"] = { move.goto_previous_end, "@function.outer" },
 				["[]"] = { move.goto_previous_end, "@class.outer" },
+				-- Easier to remember than ]] and ][: lowercase = start, uppercase = end.
+				["]k"] = { move.goto_next_start, "@class.outer" },
+				["[k"] = { move.goto_previous_start, "@class.outer" },
+				["]K"] = { move.goto_next_end, "@class.outer" },
+				["[K"] = { move.goto_previous_end, "@class.outer" },
 			}
 
 			-- Map per buffer, and only what the language's textobjects query supports.

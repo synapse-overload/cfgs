@@ -24,7 +24,22 @@ return {
 		"neovim/nvim-lspconfig",
 		event = { "BufReadPre", "BufNewFile" },
 		dependencies = {
-			{ "williamboman/mason.nvim", opts = {} },
+			{
+				"williamboman/mason.nvim",
+				config = function()
+					require("mason").setup()
+					if vim.fn.has("win32") == 1 then
+						-- Debug adapters cannot start through mason's .cmd shims: put the real
+						-- executables first on PATH, for nvim-dap and rustaceanvim alike.
+						local packages = vim.fn.stdpath("data") .. "\\mason\\packages\\"
+						for _, dir in ipairs({ "codelldb\\extension\\adapter", "netcoredbg\\netcoredbg", "delve" }) do
+							vim.env.PATH = packages .. dir .. ";" .. vim.env.PATH
+						end
+						-- LLDB's default PDB reader crashes on Rust binaries (vadimcn/codelldb#1426).
+						vim.env.LLDB_USE_NATIVE_PDB_READER = vim.env.LLDB_USE_NATIVE_PDB_READER or "0"
+					end
+				end,
+			},
 			{
 				"williamboman/mason-lspconfig.nvim",
 				dependencies = { "williamboman/mason.nvim" },

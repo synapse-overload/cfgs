@@ -18,4 +18,5 @@ require("lazy").setup({
 	},
 	install = { colorscheme = { "kanagawa" } },
 	change_detection = { notify = false },
+	rocks = { enabled = false }, -- no plugin here needs luarocks
 })

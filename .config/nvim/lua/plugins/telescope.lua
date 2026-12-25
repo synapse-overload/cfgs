@@ -3,10 +3,13 @@
 return {
 	{
 		"nvim-telescope/telescope-fzf-native.nvim",
-		build = "make",
+		-- CMake (MSVC on Windows) where present, else make.
+		build = vim.fn.executable("cmake") == 1
+				and "cmake -S. -Bbuild -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release --target install"
+			or "make",
 		lazy = true,
 		cond = function()
-			return vim.fn.executable("make") == 1
+			return vim.fn.executable("cmake") == 1 or vim.fn.executable("make") == 1
 		end,
 	},
 

@@ -4,7 +4,7 @@
 local highlight_group = vim.api.nvim_create_augroup("YankHighlight", { clear = true })
 vim.api.nvim_create_autocmd("TextYankPost", {
 	callback = function()
-		(vim.hl or vim.highlight).on_yank()
+		(vim.hl.hl_op or vim.hl.on_yank)() -- on_yank is deprecated since 0.13
 	end,
 	group = highlight_group,
 	pattern = "*",

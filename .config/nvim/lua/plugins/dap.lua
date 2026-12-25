@@ -1,6 +1,9 @@
--- Debugging (DAP) for C/C++ via codelldb. Rust debugging goes through
--- rustaceanvim (`:RustLsp debuggables`), which discovers the same
--- mason-installed codelldb on its own.
+-- Debugging (DAP). C/C++ use codelldb, configured below; Python, Go and C# use
+-- mason-nvim-dap's defaults; JavaScript/TypeScript use js-debug. PowerShell comes
+-- from powershell.nvim, and Rust from rustaceanvim (`:RustLsp debuggables`),
+-- which discovers the same mason-installed codelldb on its own.
+local is_windows = vim.fn.has("win32") == 1
+
 return {
 	{
 		"mfussenegger/nvim-dap",
@@ -43,6 +46,9 @@ return {
 				end,
 				desc = "DAP: Step out",
 			},
+			-- Some terminals report Shift+F11 / Shift+F12 as F23 / F24.
+			{ "<F23>", "<S-F11>", remap = true, desc = "DAP: Step into" },
+			{ "<F24>", "<S-F12>", remap = true, desc = "DAP: Step out" },
 		},
 		dependencies = {
 			{ "rcarriga/nvim-dap-ui", dependencies = { "nvim-neotest/nvim-nio" } },
@@ -51,8 +57,15 @@ return {
 				"jay-babu/mason-nvim-dap.nvim",
 				dependencies = { "williamboman/mason.nvim" },
 				opts = {
-					-- Install the codelldb adapter (best-in-class for Rust/C/C++ on Linux/WSL2).
-					ensure_installed = (require("core.prereqs").keep({ codelldb = "prebuilt" })),
+					ensure_installed = (
+						require("core.prereqs").keep({
+							codelldb = "prebuilt", -- Rust, C, C++
+							python = "python",
+							delve = "go",
+							coreclr = "dotnet", -- C#
+							js = "npm",
+						})
+					),
 					handlers = {},
 				},
 			},
@@ -92,6 +105,7 @@ return {
 				executable = {
 					command = codelldb_command(),
 					args = { "--port", "${port}" },
+					detached = not is_windows, -- a detached child opens its own console there
 				},
 			}
 
@@ -118,6 +132,60 @@ return {
 				},
 			}
 			dap.configurations.c = dap.configurations.cpp
+
+			-- Run the program in the project's environment (an activated one is already
+			-- handled by mason-nvim-dap), not in debugpy's own.
+			local function python()
+				local venv = vim.fs.find({ ".venv", "venv" }, { upward = true, path = vim.fn.expand("%:p:h") })[1]
+				if venv then
+					return venv .. (is_windows and "/Scripts/python.exe" or "/bin/python")
+				end
+				return vim.fn.exepath(is_windows and "python" or "python3")
+			end
+			for _, config in ipairs(dap.configurations.python or {}) do
+				config.pythonPath = config.pythonPath or python
+			end
+
+			local mason = vim.fn.stdpath("data") .. "/mason/packages/"
+			dap.adapters["pwa-node"] = {
+				type = "server",
+				host = "127.0.0.1", -- "localhost" can resolve to ::1 on one side only
+				port = "${port}",
+				executable = {
+					command = "node",
+					args = { mason .. "js-debug-adapter/js-debug/src/dapDebugServer.js", "${port}", "127.0.0.1" },
+					detached = not is_windows,
+				},
+			}
+			for _, filetype in ipairs({ "javascript", "javascriptreact", "typescript", "typescriptreact" }) do
+				dap.configurations[filetype] = {
+					{
+						type = "pwa-node",
+						name = "Launch file (Node)",
+						request = "launch",
+						program = "${file}",
+						cwd = "${workspaceFolder}",
+					},
+					{
+						type = "pwa-node",
+						name = "Attach to Node process",
+						request = "attach",
+						processId = require("dap.utils").pick_process,
+						cwd = "${workspaceFolder}",
+					},
+				}
+			end
+
+			if is_windows then
+				-- Mason's .cmd shims cannot serve as adapters (see also plugins/lsp.lua).
+				if dap.adapters.python then
+					dap.adapters.python.command = mason .. "debugpy/venv/Scripts/python.exe"
+					dap.adapters.python.args = { "-m", "debugpy.adapter" }
+				end
+				if dap.adapters.delve then
+					dap.adapters.delve.executable.detached = false
+				end
+			end
 		end,
 	},
 }

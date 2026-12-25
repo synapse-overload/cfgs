@@ -117,14 +117,21 @@ local tools = {
 	{
 		id = "python",
 		name = "python3",
-		why = "black, isort, clang-format",
+		why = "black, isort, clang-format, debugpy",
 		check = has_python,
 		dnf = "python3 python3-pip",
 		apt = "python3 python3-venv",
 		pacman = "python",
 		winget = "Python.Python.3.14",
 	},
-	{ id = "go", why = "gopls, goimports", dnf = "golang", apt = "golang-go", pacman = "go", winget = "GoLang.Go" },
+	{
+		id = "go",
+		why = "gopls, goimports, delve",
+		dnf = "golang",
+		apt = "golang-go",
+		pacman = "go",
+		winget = "GoLang.Go",
+	},
 	{ id = "cargo", name = "rust", why = "Rust, assembly language server", cmd = rustup },
 	{ id = "rust-analyzer", why = "Rust language server", cmd = "rustup component add rust-analyzer" },
 	{

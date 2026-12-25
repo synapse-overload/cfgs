@@ -32,6 +32,7 @@
   "nvim-treesitter-textobjects": { "branch": "main", "commit": "5c7b0263797dfd1bd6202f2b219f3b53a80b2187" },
   "nvim-web-devicons": { "branch": "master", "commit": "a4ae0b8c865d28e45eb364168ec0548cc54ab82b" },
   "plenary.nvim": { "branch": "master", "commit": "74b06c6c75e4eeb3108ec01852001636d85a932b" },
+  "powershell.nvim": { "branch": "main", "commit": "f6b7fbef6041c41bbaef10d66c092396519ef488" },
   "rustaceanvim": { "branch": "main", "commit": "f69c85a955b9a83d495e3dc8d43adb6364a0b765" },
   "schemastore.nvim": { "branch": "main", "commit": "1d0f91de33e3c508cd872129332704a4201d262c" },
   "sphinx.nvim": { "branch": "master", "commit": "c949f58d0ad6b2a98e31ae877aedbca8620731bb" },

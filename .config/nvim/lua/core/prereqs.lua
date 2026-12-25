@@ -108,7 +108,7 @@ local tools = {
 	},
 	{
 		id = "npm",
-		why = "Bash, Python, JSON and YAML language servers, prettier",
+		why = "Bash, Python, TypeScript, JSON and YAML language servers, prettier",
 		dnf = "nodejs-npm",
 		apt = "npm",
 		pacman = "npm",
@@ -142,6 +142,15 @@ local tools = {
 		apt = "universal-ctags",
 		pacman = "ctags",
 		winget = "UniversalCtags.Ctags",
+	},
+	-- Optional runtimes: C# and PowerShell support follows them; never reported missing.
+	{ id = "dotnet", skip = true },
+	{
+		id = "pwsh",
+		skip = true,
+		check = function()
+			return on_path("pwsh", "powershell")
+		end,
 	},
 }
 

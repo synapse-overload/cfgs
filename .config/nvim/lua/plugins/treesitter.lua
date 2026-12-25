@@ -23,6 +23,8 @@ local parsers = {
 	"asm",
 	"nasm",
 	"html",
+	"c_sharp",
+	"powershell",
 }
 
 return {

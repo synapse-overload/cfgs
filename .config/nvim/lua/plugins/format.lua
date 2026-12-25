@@ -6,14 +6,18 @@ return {
 		"stevearc/conform.nvim",
 		cmd = { "Format", "ConformInfo" },
 		config = function()
+			local prettier = { "prettierd", "prettier", stop_after_first = true }
 			require("conform").setup({
 				formatters_by_ft = {
 					lua = { "stylua" },
 					-- Conform runs multiple formatters sequentially
 					python = { "black", "isort" },
 					-- stop_after_first: run only the first available formatter
-					javascript = { "prettierd", "prettier", stop_after_first = true },
-					markdown = { "prettierd", "prettier", stop_after_first = true },
+					javascript = prettier,
+					javascriptreact = prettier,
+					typescript = prettier,
+					typescriptreact = prettier,
+					markdown = prettier,
 					yaml = { "yamlfmt" },
 					sh = { "shfmt" },
 					zsh = { "shfmt" },

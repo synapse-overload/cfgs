@@ -41,11 +41,16 @@ return {
 							yamlls = "npm",
 							lemminx = "prebuilt", -- XML
 							asm_lsp = "cargo", -- x86/x86-64/ARM/RISC-V assembly
+							-- No entry in `servers` below: the nvim-lspconfig defaults are enough.
+							vtsls = "npm", -- TypeScript / JavaScript
+							eslint = "npm",
+							roslyn_ls = "dotnet", -- C#
+							powershell_es = "pwsh", -- started by powershell.nvim
 						})
 					),
 					-- On 0.11 mason-lspconfig auto-enables installed servers via vim.lsp.enable.
-					-- Exclude rust_analyzer so it never double-starts alongside rustaceanvim.
-					automatic_enable = { exclude = { "rust_analyzer" } },
+					-- Exclude the servers that rustaceanvim and powershell.nvim start themselves.
+					automatic_enable = { exclude = { "rust_analyzer", "powershell_es" } },
 				},
 			},
 			-- LSP progress messages in the corner

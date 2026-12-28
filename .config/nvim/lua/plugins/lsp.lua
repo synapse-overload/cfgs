@@ -24,7 +24,16 @@ return {
 		"neovim/nvim-lspconfig",
 		event = { "BufReadPre", "BufNewFile" },
 		dependencies = {
-			{ "williamboman/mason.nvim", opts = {} },
+			{
+				"williamboman/mason.nvim",
+				opts = {
+					-- The first registry that has a package wins.
+					registries = {
+						"lua:core.mason_packages", -- our fixes for packages that fail to install
+						"github:mason-org/mason-registry",
+					},
+				},
+			},
 			{
 				"williamboman/mason-lspconfig.nvim",
 				dependencies = { "williamboman/mason.nvim" },
